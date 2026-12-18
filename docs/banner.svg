@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340">
+<defs>
+<linearGradient id="sky" x2="1" y2="1"><stop stop-color="#0b1326"/><stop offset=".6" stop-color="#21235e"/><stop offset="1" stop-color="#5465d9"/></linearGradient>
+<linearGradient id="light"><stop stop-color="#59efc1"/><stop offset="1" stop-color="#79bcff"/></linearGradient>
+</defs>
+<rect width="1200" height="340" rx="36" fill="url(#sky)"/>
+<path d="M470 340Q740 307 942 127T1200 20V304Q1200 340 1164 340" fill="#758aff" opacity=".23"/>
+<path d="M630 340Q910 98 1200 220V304Q1200 340 1164 340" fill="#8b89ff" opacity=".35"/>
+<g font-family="Helvetica,Arial,sans-serif"><text x="78" y="185" fill="white" font-weight="700" font-size="94" letter-spacing="-5">DropIsland</text>
+<text x="85" y="241" fill="#b5cafa" font-size="25" letter-spacing="4">macOS   /   SwiftUI   /   EN + RU</text></g>
+<rect x="653" y="119" width="468" height="102" rx="51" fill="#040508" stroke="url(#light)" stroke-width="2"/>
+<rect x="856" y="165" width="62" height="10" rx="5" fill="#53545c"/>
+<g fill="#59efc1"><rect x="703" y="144" width="34" height="42" rx="7"/><rect x="692" y="154" width="34" height="42" rx="7" stroke="#040508" stroke-width="4"/></g>
+<rect x="1031" y="149" width="51" height="42" rx="7" fill="#6fc1ff"/>
+<circle cx="1044" cy="161" r="5"/><path d="M1036 183l10-11 6 5 11-13 14 17v4h-41z"/>
+</svg>

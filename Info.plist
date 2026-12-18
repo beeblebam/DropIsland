@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>DropIsland</string>
+<key>CFBundleIdentifier</key><string>io.github.beeblebam.DropIsland</string>
+<key>CFBundleName</key><string>DropIsland</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>LSUIElement</key><true/>
+<key>NSPasteboardUsageDescription</key><string>Save clipboard history locally on this Mac.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Display screenshots and let you drag them into other apps.</string>
+</dict></plist>
