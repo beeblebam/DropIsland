@@ -7,7 +7,7 @@
 <path d="M470 340Q740 307 942 127T1200 20V304Q1200 340 1164 340" fill="#758aff" opacity=".23"/>
 <path d="M630 340Q910 98 1200 220V304Q1200 340 1164 340" fill="#8b89ff" opacity=".35"/>
 <g font-family="Helvetica,Arial,sans-serif"><text x="78" y="185" fill="white" font-weight="700" font-size="94" letter-spacing="-5">DropIsland</text>
-<text x="85" y="241" fill="#b5cafa" font-size="25" letter-spacing="4">macOS   /   SwiftUI   /   EN + RU</text></g>
+<text x="85" y="241" fill="#b5cafa" font-size="25" letter-spacing="4">macOS   /   Windows   /   EN + RU</text></g>
 <rect x="653" y="119" width="468" height="102" rx="51" fill="#040508" stroke="url(#light)" stroke-width="2"/>
 <rect x="856" y="165" width="62" height="10" rx="5" fill="#53545c"/>
 <g fill="#59efc1"><rect x="703" y="144" width="34" height="42" rx="7"/><rect x="692" y="154" width="34" height="42" rx="7" stroke="#040508" stroke-width="4"/></g>
