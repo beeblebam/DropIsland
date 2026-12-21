@@ -1,4 +1,4 @@
-![DropIsland](docs/banner.svg)
+![DropIsland](docs/banner-macos-windows.svg)
 
 **English** · [Русский](README.ru.md) · [Website](https://beeblebam.github.io/DropIsland/)
 
@@ -13,6 +13,12 @@ Open the DMG and drag DropIsland into Applications. The build is locally signed 
 
 **Windows 10 and 11 · [1.0.2 Preview](https://github.com/beeblebam/DropIsland/releases/tag/windows-v1.0.2) · [Download the portable app](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.0.2/DropIsland.exe)**<br>
 Run `DropIsland-Setup.exe`. If you’re updating, quit DropIsland from the “…” menu first. This unsigned preview has been tested on Windows 10.
+
+## Screenshots
+
+| macOS | Windows |
+| :---: | :---: |
+| ![DropIsland clipboard history on macOS](docs/previews/mac-en.png) | ![DropIsland clipboard history on Windows](docs/previews/windows-en.png) |
 
 ## Features
 

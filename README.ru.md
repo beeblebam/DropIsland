@@ -1,4 +1,4 @@
-![DropIsland](docs/banner.svg)
+![DropIsland](docs/banner-macos-windows.svg)
 
 [English](README.md) · **Русский** · [Сайт](https://beeblebam.github.io/DropIsland/ru/)
 
@@ -13,6 +13,12 @@
 
 **Windows 10 и 11 · [1.0.2 Preview](https://github.com/beeblebam/DropIsland/releases/tag/windows-v1.0.2) · [Скачать без установки](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.0.2/DropIsland.exe)**<br>
 Запустите `DropIsland-Setup.exe`. При обновлении сначала завершите DropIsland через меню «…». Предварительная сборка без цифровой подписи, протестирована на Windows 10.
+
+## Как выглядит DropIsland
+
+| macOS | Windows |
+| :---: | :---: |
+| ![История буфера обмена в DropIsland на macOS](docs/previews/mac-ru.png) | ![История буфера обмена в DropIsland на Windows](docs/previews/windows-ru.png) |
 
 ## Возможности
 
