@@ -2,11 +2,15 @@
 
 **English** · [Русский](README.ru.md)
 
-# DropIsland for Mac
+# DropIsland — Dynamic Island for Mac
+
+DropIsland brings a Dynamic Island-style panel to the macOS menu bar. It combines a clipboard manager with a screenshot shelf. Hover to open it and move away to collapse it.
+
+**[Download DropIsland for Mac (.dmg)](https://github.com/beeblebam/DropIsland/releases/download/v1.0.0/DropIsland-1.0.0-universal.dmg)** · macOS 14+ · Apple Silicon / Intel
+
+Open the DMG and drag DropIsland into Applications. The build is locally signed and has not been notarized by Apple. [Installation notes](https://github.com/beeblebam/DropIsland/releases/tag/v1.0.0)
 
 Copied a link three steps ago? Hover over the mint icon to get it back. Need to send a screenshot? Hover over the blue icon and drag the file straight into a chat.
-
-DropIsland lives in the menu bar on your main display. Move the pointer away and it folds back into a small pill.
 
 | Control | What it does |
 | --- | --- |
