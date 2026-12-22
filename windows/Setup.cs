@@ -46,7 +46,7 @@ class Setup {
                 Directory.CreateDirectory(dir);
                 Extract(exe);File.Copy(Application.ExecutablePath,setup,true);
                 using(var k=Registry.CurrentUser.CreateSubKey(uninstall)){
-                    k.SetValue("DisplayName","DropIsland");k.SetValue("DisplayVersion","1.0.2-preview");
+                    k.SetValue("DisplayName","DropIsland");k.SetValue("DisplayVersion","1.1.0-preview");
                     k.SetValue("DisplayIcon",exe);k.SetValue("UninstallString","\""+setup+"\" /uninstall");
                 }
                 dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
