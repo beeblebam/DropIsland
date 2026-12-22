@@ -6,13 +6,23 @@
 
 Hover over the mint icon to find something you copied earlier. Hover over the blue camera to drag a screenshot into a chat. Move the pointer away and the island folds back up.
 
-[![Download for Mac](docs/download-mac.svg)](https://github.com/beeblebam/DropIsland/releases/download/v1.0.0/DropIsland-1.0.0-universal.dmg)  [![Download for Windows](docs/download-windows.svg)](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.0.2/DropIsland-Setup.exe)
+[![Download for Mac](docs/download-mac.svg)](https://github.com/beeblebam/DropIsland/releases/download/v1.0.0/DropIsland-1.0.0-universal.dmg)  [![Download for Windows](docs/download-windows.svg)](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.1.0/DropIsland-Setup.exe)
 
 **macOS 14+ · [1.0.0](https://github.com/beeblebam/DropIsland/releases/tag/v1.0.0) · Apple Silicon and Intel**<br>
 Open the DMG and drag DropIsland into Applications. The build is locally signed and has not been notarized by Apple.
 
-**Windows 10 and 11 · [1.0.2 Preview](https://github.com/beeblebam/DropIsland/releases/tag/windows-v1.0.2) · [Download the portable app](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.0.2/DropIsland.exe)**<br>
+**Windows 10 and 11 · [1.1.0 Preview](https://github.com/beeblebam/DropIsland/releases/tag/windows-v1.1.0) · [Download the portable app](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.1.0/DropIsland.exe)**<br>
 Run `DropIsland-Setup.exe`. If you’re updating, quit DropIsland from the “…” menu first. This unsigned preview has been tested on Windows 10.
+
+## Version history
+
+| Platform | Version | Release date (MSK) | What’s new | Download |
+| --- | --- | --- | --- | --- |
+| Windows | [1.1.0 Preview](https://github.com/beeblebam/DropIsland/releases/tag/windows-v1.1.0) | 2026-12-23 | Radio3S, music waveform, smooth scaling, position and accent controls, Lucide icons. | [Installer](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.1.0/DropIsland-Setup.exe) · [Portable](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.1.0/DropIsland.exe) |
+| Windows | [1.0.2 Preview](https://github.com/beeblebam/DropIsland/releases/tag/windows-v1.0.2) | 2026-12-21 | Clipboard history, screenshot gallery, settings and Windows installer. | [Installer](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.0.2/DropIsland-Setup.exe) · [Portable](https://github.com/beeblebam/DropIsland/releases/download/windows-v1.0.2/DropIsland.exe) |
+| macOS | [1.0.0](https://github.com/beeblebam/DropIsland/releases/tag/v1.0.0) | 2026-12-18 | First macOS release: clipboard history, pins and screenshot gallery. | [DMG](https://github.com/beeblebam/DropIsland/releases/download/v1.0.0/DropIsland-1.0.0-universal.dmg) |
+
+[All releases](https://github.com/beeblebam/DropIsland/releases) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -24,7 +34,7 @@ Run `DropIsland-Setup.exe`. If you’re updating, quit DropIsland from the “�
 
 - Browse up to 40 recent clipboard items, including up to six images. Pin an item to keep it across restarts.
 - Browse up to 60 recent screenshots or choose a different folder. Right-click a file to reveal it in Finder or File Explorer.
-- Pick one of three sizes or drag the center handle to move the island. The interface supports English and Russian.
+- On macOS, pick one of three sizes or drag the center handle to move the island. On Windows, adjust the size and position in Settings. The interface supports English and Russian.
 
 ## On Windows
 
