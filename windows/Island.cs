@@ -30,6 +30,11 @@ public class Settings {
     public bool Russian=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ru";
     public int Size=1; // Legacy size, used to migrate existing settings.
     public double Scale;
+    public double WidthFactor=1;
+    public bool OpenOnClick;
+    public bool ShelfEnabled=true;
+    public bool ShowShelfIcon=true;
+    public bool RadioEnabled=true;
     public string Accent="";
     public bool MusicVisualizer=true;
     public double RadioVolume=50;
@@ -136,7 +141,7 @@ partial class Island:Window {
     void RouteCapture(Clip c,bool screenshot){
         if(screenshot)AddScreenshot(c.Picture);
         else Remember(c);
-        if(expanded&&!radioPanel&&shots==screenshot)Refresh();
+        if(expanded&&!shelfOpen&&!radioPanel&&shots==screenshot)Refresh();
     }
     void Copy(Clip c,TextBlock icon){
         try{
@@ -154,9 +159,20 @@ partial class Island:Window {
     }
     static Brush B(string hex){return (Brush)new BrushConverter().ConvertFromString("#"+hex);}
     static Brush mint=B("5CF0C2"),blue=B("66B8FF"),gray=B("ADADAD"),white=Brushes.White;
+    static double SystemTextScale(){
+        double scale=SystemFonts.MessageFontSize/12.0;
+        try{
+            object percent=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility","TextScaleFactor",100);
+            if(percent is int)scale=Math.Max(scale,(int)percent/100.0);
+        }catch(System.Security.SecurityException){}catch(UnauthorizedAccessException){}
+        return scale;
+    }
+    readonly double systemTextScale=SystemTextScale();
     static TextBlock Label(string text,double size,Brush color,bool glyph=false){
-        return new TextBlock{Text=text,FontSize=size,Foreground=color,VerticalAlignment=VerticalAlignment.Center,
+        var label=new TextBlock{Text=text,FontSize=size,Foreground=color,VerticalAlignment=VerticalAlignment.Center,
             FontFamily=new FontFamily(glyph?"Segoe MDL2 Assets":"Segoe UI"),TextTrimming=TextTrimming.CharacterEllipsis};
+        if(!glyph)label.SetResourceReference(LayoutTransformProperty,"IslandTextTransform");
+        return label;
     }
     static readonly Dictionary<string,DrawingImage> lucideDrawings=new Dictionary<string,DrawingImage>();
     static double SvgNumber(System.Xml.XmlElement element,string name,double fallback=0){
@@ -181,6 +197,9 @@ partial class Island:Window {
                         double rx=SvgNumber(element,"rx");
                         shape=new RectangleGeometry(new Rect(SvgNumber(element,"x"),SvgNumber(element,"y"),
                             SvgNumber(element,"width"),SvgNumber(element,"height")),rx,SvgNumber(element,"ry",rx));break;
+                    case "line":
+                        shape=new LineGeometry(new Point(SvgNumber(element,"x1"),SvgNumber(element,"y1")),
+                            new Point(SvgNumber(element,"x2"),SvgNumber(element,"y2")));break;
                     case "circle":
                         double radius=SvgNumber(element,"r");
                         shape=new EllipseGeometry(new Point(SvgNumber(element,"cx"),SvgNumber(element,"cy")),radius,radius);break;
@@ -315,7 +334,9 @@ partial class Island:Window {
         }
     }
     void ResetAccent(){cfg.Accent="";ApplyAccent();}
-    static Style scaleSliderStyle=(Style)System.Windows.Markup.XamlReader.Parse(@"
+    static readonly Style scaleSliderStyle=SliderStyle(false),volumeSliderStyle=SliderStyle(true);
+    static Style SliderStyle(bool volume){
+        string template=@"
         <Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Slider'>
             <Setter Property='Height' Value='34'/>
             <Setter Property='Template'>
@@ -325,21 +346,21 @@ partial class Island:Window {
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command='Slider.DecreaseLarge' Background='{TemplateBinding Foreground}' Focusable='False'>
                                     <RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>
-                                        <Border Background='{TemplateBinding Background}' Height='5' CornerRadius='2.5' VerticalAlignment='Center'/>
+                                        <Border Background='{TemplateBinding Background}' Height='TRACK' CornerRadius='RADIUS' VerticalAlignment='Center'/>
                                     </ControlTemplate></RepeatButton.Template>
                                 </RepeatButton>
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
                                 <RepeatButton Command='Slider.IncreaseLarge' Background='#414141' Focusable='False'>
                                     <RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>
-                                        <Border Background='{TemplateBinding Background}' Height='5' CornerRadius='2.5' VerticalAlignment='Center'/>
+                                        <Border Background='{TemplateBinding Background}' Height='TRACK' CornerRadius='RADIUS' VerticalAlignment='Center'/>
                                     </ControlTemplate></RepeatButton.Template>
                                 </RepeatButton>
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb Width='19' Height='19' Background='{TemplateBinding Foreground}' Cursor='Hand'>
+                                <Thumb Width='THUMB' Height='THUMB' Background='{TemplateBinding Foreground}' Cursor='Hand'>
                                     <Thumb.Template><ControlTemplate TargetType='Thumb'>
-                                        <Border Background='{TemplateBinding Background}' BorderBrush='#D0D0D0' BorderThickness='.8' CornerRadius='10'/>
+                                        <Border Background='{TemplateBinding Background}' BorderBrush='#D0D0D0' BorderThickness='OUTLINE' CornerRadius='10'/>
                                     </ControlTemplate></Thumb.Template>
                                 </Thumb>
                             </Track.Thumb>
@@ -347,7 +368,11 @@ partial class Island:Window {
                     </Grid>
                 </ControlTemplate></Setter.Value>
             </Setter>
-        </Style>");
+        </Style>";
+        return (Style)System.Windows.Markup.XamlReader.Parse(template
+            .Replace("TRACK",volume?"2.5":"5").Replace("RADIUS",volume?"1.25":"2.5")
+            .Replace("THUMB",volume?"10":"19").Replace("OUTLINE",volume?"0":".8"));
+    }
     Button SettingButton(string title,Action action,bool accent=false){
         var button=new Button{Content=title,Style=settingButtonStyle,Height=38,Padding=new Thickness(10,0,10,0),
             Background=accent?settingsAccent:B("303030"),Foreground=accent?settingsInk:white};
@@ -404,6 +429,19 @@ partial class Island:Window {
             cfg.Scale=sizeSlider.Value;percent.Text=string.Format("{0:0}%",S*100);LayoutIsland();
         };
         panel.Children.Add(sizeSlider);
+        var widthRow=new DockPanel{Margin=new Thickness(0,12,0,4)};
+        var widthPercent=Label(string.Format("{0:0}%",WidthFactor*100),13,white);
+        Put(widthRow,widthPercent,Dock.Right);Put(widthRow,Label(T("Island width","Ширина островка"),13,gray));
+        panel.Children.Add(widthRow);
+        var widthSlider=new Slider{Name="IslandWidth",Style=scaleSliderStyle,Minimum=MinWidthFactor,Maximum=MaxWidthFactor,
+            Value=WidthFactor,SmallChange=.01,LargeChange=.1,IsMoveToPointEnabled=true,Foreground=settingsAccent};
+        widthSlider.ValueChanged+=delegate{
+            cfg.WidthFactor=widthSlider.Value;widthPercent.Text=string.Format("{0:0}%",WidthFactor*100);LayoutIsland();
+        };
+        panel.Children.Add(widthSlider);
+        section(T("Open island","Раскрытие островка"));
+        panel.Children.Add(Choices(new[]{T("On hover","При наведении"),T("On click","По клику")},
+            cfg.OpenOnClick?1:0,index=>cfg.OpenOnClick=index==1));
         section(T("Position","Положение"));
         panel.Children.Add(SettingButton(T("Free movement","Свободное перемещение"),()=>{moveRequested=true;win.Close();}));
         var topCenter=SettingButton(T("Top center","По центру сверху"),CenterPosition);
@@ -443,7 +481,53 @@ partial class Island:Window {
         System.Windows.Automation.AutomationProperties.SetName(musicToggle,T("Music visualizer","Музыкальный визуализатор"));
         updateMusicToggle();Put(musicRow,musicToggle,Dock.Right);
         Put(musicRow,Label(T("Music visualizer","Музыкальный визуализатор"),13,white));
+        musicRow.Margin=new Thickness(0,0,0,10);
         panel.Children.Add(musicRow);
+        var radioRow=new DockPanel{Margin=new Thickness(0,0,0,10)};
+        Button radioToggle=null;
+        Action updateRadioToggle=()=>{
+            radioToggle.Content=cfg.RadioEnabled?T("On","Вкл."):T("Off","Выкл.");
+            radioToggle.Background=cfg.RadioEnabled?settingsAccent:B("303030");
+            radioToggle.Foreground=cfg.RadioEnabled?settingsInk:white;
+        };
+        radioToggle=SettingButton("",()=>{SetRadioEnabled(!cfg.RadioEnabled);updateRadioToggle();});
+        radioToggle.Name="RadioToggle";radioToggle.Width=85;radioToggle.Height=32;
+        System.Windows.Automation.AutomationProperties.SetName(radioToggle,T("Radio","Радио"));
+        updateRadioToggle();Put(radioRow,radioToggle,Dock.Right);
+        Put(radioRow,Label(T("Radio","Радио"),13,white));panel.Children.Add(radioRow);
+        var featureRow=new DockPanel{Margin=new Thickness(0,0,0,10)};
+        var shelfRow=new DockPanel{Margin=new Thickness(0,0,0,22)};
+        Button shelfToggle=null,featureToggle=null;
+        Action updateFeature=null;
+        Action updateShelfIconToggle=()=>{
+            shelfToggle.Content=cfg.ShowShelfIcon?T("On","Вкл."):T("Off","Выкл.");
+            shelfToggle.Background=cfg.ShowShelfIcon?settingsAccent:B("303030");
+            shelfToggle.Foreground=cfg.ShowShelfIcon?settingsInk:white;
+        };
+        shelfToggle=SettingButton("",()=>{cfg.ShowShelfIcon=!cfg.ShowShelfIcon;updateShelfIconToggle();});
+        shelfToggle.Name="ShelfIconToggle";shelfToggle.Width=85;shelfToggle.Height=32;
+        System.Windows.Automation.AutomationProperties.SetName(shelfToggle,T("Show shelf icon","Показывать иконку полки"));
+        updateFeature=()=>{
+            featureToggle.Content=cfg.ShelfEnabled?T("On","Вкл."):T("Off","Выкл.");
+            featureToggle.Background=cfg.ShelfEnabled?settingsAccent:B("303030");
+            featureToggle.Foreground=cfg.ShelfEnabled?settingsInk:white;
+            shelfRow.IsEnabled=cfg.ShelfEnabled;shelfRow.Opacity=cfg.ShelfEnabled?1:.42;
+            updateShelfIconToggle();
+        };
+        featureToggle=SettingButton("",()=>{
+            if(cfg.ShelfEnabled){
+                ReadShelf();
+                if((shelf.Count>0||shelfWarning)&&!ReturnAll(win,true))return;
+            }
+            cfg.ShelfEnabled=!cfg.ShelfEnabled;
+            shell.AllowDrop=cfg.ShelfEnabled;updateFeature();Store();
+        });
+        featureToggle.Name="ShelfEnabledToggle";featureToggle.Width=85;featureToggle.Height=32;
+        System.Windows.Automation.AutomationProperties.SetName(featureToggle,T("File shelf","Файловая полка"));
+        Put(featureRow,featureToggle,Dock.Right);Put(featureRow,Label(T("File shelf","Файловая полка"),13,white));
+        panel.Children.Add(featureRow);
+        updateFeature();Put(shelfRow,shelfToggle,Dock.Right);
+        Put(shelfRow,Label(T("Show shelf icon","Показывать иконку полки"),13,white));panel.Children.Add(shelfRow);
         panel.Children.Add(SettingButton(T("Done","Готово"),win.Close,true));
         win.ShowDialog();
         cfg.Russian=language==1;
@@ -557,10 +641,14 @@ partial class Island:Window {
             try{pins=Load<List<Clip>>("pins.bin",true);}catch(Exception e){broken=true;Error(e);}
         }
         ApplyAccent();
+        if(!test){
+            ReadShelf();
+            if(shelf.Count>0||shelfWarning)cfg.ShelfEnabled=true;
+        }
         Build();
-        ConnectMoveInput();
+        ConnectMoveInput();ConnectShelf();
         Closed+=delegate{StopVisualizer();StopRadio();FlushRadioVolume();};
-        PreviewKeyDown+=(sender,e)=>{if(e.Key==Key.Escape&&movingPosition){FinishMove();e.Handled=true;}else if(e.Key==Key.Escape&&previewLayer!=null){ClosePreview();e.Handled=true;}else if(e.Key==Key.Escape&&expanded&&radioPanel){Expand(false);e.Handled=true;}};
+        PreviewKeyDown+=(sender,e)=>{if(e.Key==Key.Escape&&shelfOpen){if(transfer!=null)transfer.Cancel();else HideShelf();e.Handled=true;}else if(e.Key==Key.Escape&&movingPosition){FinishMove();e.Handled=true;}else if(e.Key==Key.Escape&&previewLayer!=null){ClosePreview();e.Handled=true;}else if(e.Key==Key.Escape&&expanded&&radioPanel){Expand(false);e.Handled=true;}};
         if(test)return;
         sequence=GetClipboardSequenceNumber();
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(40)};
@@ -569,7 +657,7 @@ partial class Island:Window {
             Hover();
             if(!paused&&GetAsyncKeyState(0x2C)!=0)printScreen.Restart();
             if(++ticks%5==0)Capture();
-            if(ticks%50==0&&expanded&&!radioPanel&&shots&&!busy&&previewLayer==null&&Mouse.Captured==null){
+            if(ticks%50==0&&expanded&&!shelfOpen&&!radioPanel&&shots&&!busy&&previewLayer==null&&Mouse.Captured==null){
                 var old=photos;Scan();if(!old.SequenceEqual(photos))Refresh();
             }
         };
@@ -578,6 +666,10 @@ partial class Island:Window {
     }
     [STAThread] static void Main(string[] args){
         var app=new Application();
+        if(args.Contains("--shelf-test")){
+            try{new Island(true).TestShelf();}catch(Exception e){File.WriteAllText("build/shelf-test.log",e.ToString());Environment.ExitCode=1;}
+            return;
+        }
         if(args.Contains("--radio-test")){
             try{new Island(true).TestRadio();}catch(Exception e){File.WriteAllText("build/radio-test.log",e.ToString());Environment.ExitCode=1;}
             return;

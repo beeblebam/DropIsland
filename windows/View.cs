@@ -20,10 +20,11 @@ partial class Island {
     ScrollViewer list;
     // Work in the original medium-size layout and scale it in device-independent units.
     const double BaseW=436,BaseH=408,BaseCompactW=132,BaseCompactH=30;
+    const double EdgeWidth=BaseCompactH+10,WaveInset=4;
     const double BaseRadioW=280,BaseRadioH=116;
     bool radioPanel;
-    double PanelWidth{get{return radioPanel?BaseRadioW*S:W;}}
-    double PanelHeight{get{return radioPanel?BaseRadioH*S:H;}}
+    double PanelWidth{get{return shelfOpen?ShelfWidth*S:radioPanel?BaseRadioW*S:W;}}
+    double PanelHeight{get{return shelfOpen?ShelfHeight*S:radioPanel?BaseRadioH*S:H;}}
     double MaxScale{get{return Math.Max(.1,Math.Min(1.8,Math.Min((area.Width-12)/BaseW,(area.Height-12)/BaseH)));}}
     double MinScale{get{return Math.Min(.75,MaxScale);}}
     double S{
@@ -34,7 +35,9 @@ partial class Island {
     }
     double W{get{return BaseW*S;}}
     double H{get{return BaseH*S;}}
-    double w{get{return BaseCompactW*S;}}
+    const double MinWidthFactor=.95,MaxWidthFactor=2;
+    double WidthFactor{get{return double.IsNaN(cfg.WidthFactor)?1:Clamp(cfg.WidthFactor,MinWidthFactor,MaxWidthFactor);}}
+    double w{get{return BaseCompactW*WidthFactor*S;}}
     double h{get{return BaseCompactH*S;}}
     Rect area{get{return SystemParameters.WorkArea;}}
     static double Clamp(double x,double a,double b){return Math.Max(a,Math.Min(b,x));}
@@ -46,18 +49,23 @@ partial class Island {
         DismissPreview();
         var r=Bounds(W,H);
         Left=r.Left;Top=r.Top;Width=W;Height=H;
-        SizeFullPanel();small.Width=BaseCompactW-2;small.Height=BaseCompactH-2;
+        SizeFullPanel();small.Width=BaseCompactW*WidthFactor-2;UpdateBadge();small.Height=BaseCompactH-2;
+        // Cancel only the panel zoom for text. WPF still applies the monitor DPI.
+        double textZoom=systemTextScale/S;
+        full.Resources["IslandTextTransform"]=new ScaleTransform(textZoom,textZoom);
         full.LayoutTransform=new ScaleTransform(S,S);small.LayoutTransform=new ScaleTransform(S,S);
         Frame(expanded?1:0);
     }
     void SizeFullPanel(){
         full.Width=(radioPanel?BaseRadioW:BaseW)-2;full.Height=(radioPanel?BaseRadioH:BaseH)-2;
     }
-    void Frame(double t){
+    void Frame(double t,Rect? overrideRect=null){
+        frameProgress=t;
         var canvas=Bounds(W,H);var a=Bounds(w,h);var b=Bounds(PanelWidth,PanelHeight);
-        Canvas.SetLeft(shell,a.Left+(b.Left-a.Left)*t-canvas.Left);
-        Canvas.SetTop(shell,a.Top+(b.Top-a.Top)*t-canvas.Top);
-        shell.Width=w+(PanelWidth-w)*t;shell.Height=h+(PanelHeight-h)*t;
+        var bounds=overrideRect??new Rect(a.Left+(b.Left-a.Left)*t-canvas.Left,a.Top+(b.Top-a.Top)*t-canvas.Top,
+            w+(PanelWidth-w)*t,h+(PanelHeight-h)*t);
+        Canvas.SetLeft(shell,bounds.Left);Canvas.SetTop(shell,bounds.Top);
+        shell.Width=bounds.Width;shell.Height=bounds.Height;
         double radius=h/2+(26*S-h/2)*t;
         shell.CornerRadius=new CornerRadius(radius);
         
@@ -86,7 +94,7 @@ partial class Island {
         if(p>=1){
             response=1;motion.Stop();CompositionTarget.Rendering-=Animate;
         }
-        Frame(expanded?response:1-response);
+        if(shelfMotion)ShelfFrame(response);else Frame(expanded?response:1-response);
     }
     Point CursorPos(){var p=F.Cursor.Position;return PointFromScreen(new Point(p.X,p.Y));}
     void Hover(){
@@ -94,42 +102,61 @@ partial class Island {
         Hover(p);
     }
     void Hover(Point p){
+        if(shelfDrag||transfer!=null){ResetHover();return;}
         var r=Bounds(w,h);var big=Bounds(PanelWidth,PanelHeight);big.Inflate(5,5);
         int target=0;
-        if(!expanded&&r.Contains(p)){
-            if(p.X<r.Left+(BaseCompactH+10)*S)target=1;
-            else if(p.X>r.Right-(BaseCompactH+10)*S)target=2;
+        if(!expanded&&!cfg.OpenOnClick&&r.Contains(p)){
+            double x=(p.X-r.Left)/S-1;
+            if(x<ClipboardWidth)target=1;
+            else if(ShelfIconVisible&&x<ClipboardWidth+HighlightSize)target=4;
+            else if(x>small.Width-EdgeWidth)target=2;
+            else if(HiddenShelf)target=5;
         }else if(expanded&&!big.Contains(p))target=3;
         if(!r.Contains(p)||(!expanded&&target==0))blocked=false;
         if(movingPosition||motion.IsRunning||busy||blocked||Mouse.Captured!=null||target==0){
             ResetHover();return;
         }
         if(hoverTarget!=target){hoverTarget=target;hover.Restart();return;}
-        if(hover.ElapsedMilliseconds<(expanded?260:120))return;
+        if(hover.ElapsedMilliseconds<(expanded?260:target==5?480:120))return;
+        if(target>=4){ShowShelf();centerShelf=target==5;return;}
+        if(target==3&&shelfOpen){HideShelf();return;}
         if(target==3&&previewLayer!=null){ClosePreview();ResetHover();return;}
         if(!expanded)OpenSection(target==2);
         else Expand(false);
+    }
+    static readonly Brush compactHighlight=B("33FFFFFF");
+    static Border CompactButton(string icon,string title,double width,double anchor,Action click){
+        var plate=new Border{Width=HighlightSize,Height=HighlightSize,CornerRadius=new CornerRadius(8),
+            HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,
+            Margin=new Thickness(anchor-HighlightSize/2,0,0,0),Padding=new Thickness(2),
+            Child=Lucide(icon,18,white),Background=Brushes.Transparent};
+        var stack=new Grid();stack.Children.Add(plate);
+        var hit=new Border{Width=width,Child=stack,Background=Brushes.Transparent,ToolTip=title,Cursor=Cursors.Hand};
+        hit.MouseEnter+=delegate{plate.Background=compactHighlight;};
+        hit.MouseLeave+=delegate{plate.Background=Brushes.Transparent;};
+        hit.MouseLeftButtonUp+=(sender,e)=>{e.Handled=true;click();};
+        return hit;
     }
     void Build(){
         DismissPreview();layers.Children.Clear();
         small=new DockPanel{VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
         full=new DockPanel{VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
         layers.Children.Add(full);layers.Children.Add(small);
-        Put(small,Btn(T("Clipboard","Буфер обмена"),()=>OpenSection(false),BaseCompactH+10,mint,"lucide:clipboard-list",18));
-        Put(small,Btn(T("Screenshots","Снимки экрана"),()=>OpenSection(true),BaseCompactH+10,blue,"lucide:images",18),Dock.Right);
+        Put(small,CompactButton("clipboard-list",T("Clipboard","Буфер обмена"),ClipboardWidth,IconAnchor,()=>OpenSection(false)));
+        Put(small,CompactButton("images",T("Screenshots","Снимки экрана"),EdgeWidth,EdgeWidth-IconAnchor,()=>OpenSection(true)),Dock.Right);
         var center=new Border{Background=Brushes.Transparent,Cursor=Cursors.Arrow};
-        scopeLine=new System.Windows.Shapes.Path{Width=45,Height=12,Stroke=Brushes.White,StrokeThickness=1,
+        center.MouseRightButtonUp+=(sender,e)=>{
+            if(cfg.OpenOnClick&&HiddenShelf&&!movingPosition&&!expanded&&!motion.IsRunning){
+                e.Handled=true;ShowShelf();
+            }
+        };
+        scopeLine=new System.Windows.Shapes.Path{Height=12,Stroke=Brushes.White,StrokeThickness=1,
             StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
             Stretch=Stretch.None,IsHitTestVisible=false,Visibility=Visibility.Hidden,Opacity=0};
-        radioIcon=new System.Windows.Shapes.Path{
-            Width=16,Height=16,Stretch=Stretch.Uniform,Stroke=white,StrokeThickness=1.25,
-            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
-            Data=Geometry.Parse("M8 8 A5.66 5.66 0 0 0 8 16 M16 8 A5.66 5.66 0 0 1 16 16 M5 5 A9.9 9.9 0 0 0 5 19 M19 5 A9.9 9.9 0 0 1 19 19 M12 10 A2 2 0 1 1 12 14 A2 2 0 1 1 12 10"),
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            IsHitTestVisible=false,Visibility=cfg.MusicVisualizer?Visibility.Visible:Visibility.Hidden};
-        var centerContent=new Grid{IsHitTestVisible=false};
-        centerContent.Children.Add(radioIcon);centerContent.Children.Add(scopeLine);center.Child=centerContent;
+        // Extend the drawing into the empty padding of each edge button without changing hit areas.
+        scopeLine.Margin=new Thickness(-WaveInset,0,-WaveInset,0);
+        MountBadge(center);
         Put(small,center);
         Point pressedAt=new Point();
         bool moved=false;
@@ -150,14 +177,13 @@ partial class Island {
         };
         LayoutIsland();Refresh();
     }
-    System.Windows.Shapes.Path scopeLine,radioIcon;
+    System.Windows.Shapes.Path scopeLine;
     WasapiLoopback loopback;
     DispatcherTimer scopeTimer;
     readonly double[] trace=new double[WaveBuffer.PointCount];
     void SetMusicVisualizer(bool enabled){
         cfg.MusicVisualizer=enabled;
-        if(!enabled){StopVisualizer();StopRadio();return;}
-        if(radioIcon!=null)radioIcon.Visibility=Visibility.Visible;
+        if(!enabled){StopVisualizer();return;}
         if(loopback!=null)return;
         loopback=new WasapiLoopback();
         scopeTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
@@ -172,25 +198,22 @@ partial class Island {
         if(scopeLine!=null){
             scopeLine.Opacity=0;scopeLine.Visibility=Visibility.Hidden;scopeLine.Data=null;
         }
-        if(radioIcon!=null)radioIcon.Visibility=Visibility.Hidden;
     }
     void PaintWave(WaveFrame frame){
         if(scopeLine==null)return;
         if(!cfg.MusicVisualizer||expanded||movingPosition||frame==null||!frame.IsFresh){
             scopeLine.Opacity=Math.Max(0,scopeLine.Opacity-.35);
-            radioIcon.Visibility=cfg.MusicVisualizer&&!expanded&&!movingPosition&&scopeLine.Opacity==0?Visibility.Visible:Visibility.Hidden;
             if(scopeLine.Opacity==0){
                 scopeLine.Visibility=Visibility.Hidden;scopeLine.Data=null;Array.Clear(trace,0,trace.Length);
             }
             return;
         }
-        // Keep the output in the 45 x 12 DIP box. The signal itself supplies all movement.
         for(int i=0;i<trace.Length;i++){
             double amplitude=Math.Tanh(frame.Samples[i]*4.5)*5.35;
             trace[i]=trace[i]*.25+amplitude*.75;
         }
         var geometry=new StreamGeometry();
-        double step=44.0/(trace.Length-1);
+        double step=(scopeLine.Width-1)/(trace.Length-1);
         using(var path=geometry.Open()){
             path.BeginFigure(new Point(.5,6-trace[0]),false,false);
             for(int i=0;i<trace.Length-1;i++){
@@ -203,7 +226,6 @@ partial class Island {
         }
         geometry.Freeze();
         scopeLine.Data=geometry;
-        radioIcon.Visibility=Visibility.Hidden;
         scopeLine.Visibility=Visibility.Visible;scopeLine.Opacity=Math.Min(1,scopeLine.Opacity+.35);
     }
     void OpenSection(bool showShots){
@@ -212,7 +234,8 @@ partial class Island {
     }
     void OpenCenter(){
         if(movingPosition||expanded||motion.IsRunning)return;
-        radioPanel=cfg.MusicVisualizer;Expand(true);
+        if(cfg.OpenOnClick&&HiddenShelf&&!cfg.RadioEnabled){ShowShelf();return;}
+        radioPanel=cfg.RadioEnabled;Expand(true);
     }
     void Pause(){paused=!paused;sequence=GetClipboardSequenceNumber();Refresh();}
     void More(Border anchor){
@@ -241,19 +264,16 @@ partial class Island {
         Put(bar,more,Dock.Right);
         Put(bar,Btn(T("Settings","Настройки"),Preferences,32,white,"lucide:settings-2",18),Dock.Right);
         var body=new DockPanel{Margin=new Thickness(16,0,16,17)};Put(full,body);
-        var a=Btn(T("Clipboard","Буфер обмена"),()=>{shots=false;Refresh();},0,white,null,14);
-        var b=Btn(T("Screenshots","Снимки экрана"),()=>{shots=true;Refresh();},0,white,null,14);
-        a.CornerRadius=b.CornerRadius=new CornerRadius(7);
-        (shots?b:a).Background=B("555555");
-        Put(body,new Border{Child=Pair(a,b),Padding=new Thickness(2),Background=B("232323"),CornerRadius=new CornerRadius(9),Height=32,Margin=new Thickness(0,0,0,12)},Dock.Top);
+        Put(body,SectionTabs(shots?1:0),Dock.Top);
         var foot=new DockPanel{Height=29,Margin=new Thickness(0,12,0,0)};Put(body,foot,Dock.Bottom);
         if(shots){
             var clear=Btn(T("Clear","Очистить"),ClearGallery,0,B("FF6B66"));
             clear.Background=B("21FF0000");
             clear.ToolTip=T("Hide screenshots without deleting files","Скрыть снимки, сохранив файлы на диске");
             Put(foot,clear,Dock.Right);
-            Put(foot,Btn(T("Folder…","Папка…"),Choose,0,blue),Dock.Right);
-            Put(foot,Label(T("Drag to another window","Перетащите снимок в окно"),11,gray));
+            Put(foot,Btn(T("Folder","Папка"),Choose,0,blue),Dock.Right);
+            var hint=Label(T("Drag to another window","Перетащите снимок в окно"),11,gray);
+            hint.TextWrapping=TextWrapping.Wrap;Put(foot,hint);
             Gallery(body);
             if(list!=null&&galleryOffset>0)list.ScrollToVerticalOffset(galleryOffset);
         }else{
@@ -269,10 +289,10 @@ partial class Island {
     }
     void Empty(DockPanel body,string title,string hint){
         var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var icon=Lucide(shots?"images":"clipboard-list",32,shots?blue:mint);
+        var icon=Lucide(shots?"images":"clipboard-list",32,white);
         icon.Margin=new Thickness(0,5,0,5);stack.Children.Add(icon);
         foreach(var l in new[]{Label(title,15,white),Label(hint,12,gray)}){
-            l.HorizontalAlignment=HorizontalAlignment.Center;l.Margin=new Thickness(0,5,0,5);stack.Children.Add(l);
+            l.TextWrapping=TextWrapping.Wrap;l.TextAlignment=TextAlignment.Center;l.HorizontalAlignment=HorizontalAlignment.Center;l.Margin=new Thickness(0,5,0,5);stack.Children.Add(l);
         }
         Put(body,stack);
     }
